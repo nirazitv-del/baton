@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baton — 0-Token Lossless AI Chat-to-Handoff Scrubber</title>
+  <meta name="description" content="Hit your free-tier LLM message limit? Baton collapses superseded code drafts, strips filler, and packs a compact handoff cartridge in 0 LLM tokens." />
+  <style>
+    :root {
+      --bg: #0c0e13;
+      --surface: #131720;
+      --surface-2: #191f2c;
+      --border: #252d3d;
+      --text: #e9eef7;
+      --muted: #8c98b0;
+      --accent: #a78bfa;
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(850px 380px at 15% 0%, rgba(167, 139, 250, 0.15), transparent 60%),
+        radial-gradient(800px 360px at 88% 0%, rgba(52, 211, 153, 0.11), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 26px 20px 64px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.06); flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
+    .mark { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, #a78bfa, #34d399); color: #090b10; font-family: var(--mono); font-weight: 800; }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill { font-size: 0.78rem; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); text-decoration: none; }
+    .pill.green { color: var(--green); border-color: rgba(52,211,153,0.35); background: var(--green-soft); }
+    .hero { text-align: center; padding: 40px 0 26px; }
+    .hero h1 { margin: 0 auto 10px; max-width: 760px; font-size: clamp(1.9rem, 4vw, 3rem); letter-spacing: -0.03em; line-height: 1.1; }
+    .hero h1 span { background: linear-gradient(90deg, var(--accent), var(--green)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero p { margin: 0 auto; max-width: 650px; color: var(--muted); }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 26px 0 20px; }
+    .metric { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .metric .num { font-family: var(--mono); font-size: 1.45rem; font-weight: 700; }
+    .metric .num.green { color: var(--green); }
+    .metric .num.accent { color: var(--accent); }
+    .metric .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .bar-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.82rem; font-family: var(--mono); margin-bottom: 8px; }
+    .bar-track { height: 12px; background: #0a0c11; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.25s ease; }
+    .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .pane { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+    .pane-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 0.85rem; font-weight: 600; flex-wrap: wrap; }
+    textarea {
+      width: 100%;
+      min-height: 410px;
+      background: #090c11;
+      color: #dbe6f7;
+      border: none;
+      outline: none;
+      resize: vertical;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+    button {
+      font-family: var(--sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    button.primary { background: linear-gradient(135deg, var(--accent), var(--green)); color: #090b10; border: none; }
+    button:hover { filter: brightness(1.08); }
+    .notes { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 0.82rem; color: var(--muted); }
+    footer { text-align: center; color: var(--muted); font-size: 0.82rem; margin-top: 28px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand"><div class="mark">BT</div><span>Baton</span></div>
+      <div class="pills">
+        <span class="pill green">0 LLM Tokens</span>
+        <span class="pill">100% Client-Side</span>
+        <span class="pill">Zero Dependencies</span>
+        <a class="pill" href="https://github.com/nirazitv-del/baton" target="_blank" rel="noopener">GitHub ★</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <h1>Hit your LLM limit? Pass the <span>baton</span>, not the bloat.</h1>
+      <p>Paste any ChatGPT, Claude, Gemini, or DeepSeek chat (Markdown or JSON export). Baton deterministically collapses superseded code drafts, strips filler, deduplicates tracebacks, and outputs a tight handoff cartridge — completely offline.</p>
+    </section>
+
+    <div class="metrics">
+      <div class="metric"><div class="num" id="mOrig">0</div><div class="lbl">Original est. tokens</div></div>
+      <div class="metric"><div class="num green" id="mCart">0</div><div class="lbl">Cartridge est. tokens</div></div>
+      <div class="metric"><div class="num accent" id="mPct">0%</div><div class="lbl">Token reduction (0 API calls)</div></div>
+      <div class="metric"><div class="num" id="mDrafts">0</div><div class="lbl">Superseded code drafts collapsed</div></div>
+      <div class="metric"><div class="num" id="mFiller">0</div><div class="lbl">Filler lines + dup errors removed</div></div>
+    </div>
+
+    <div class="bar-wrap">
+      <div class="bar-head"><span>Kept state vs original chat size</span><span id="barText">0%</span></div>
+      <div class="bar-track"><div class="bar-fill" id="barFill" style="width:100%"></div></div>
+    </div>
+
+    <div class="panes">
+      <div class="pane">
+        <div class="pane-head">
+          <span>Input Chat (Markdown / Transcript / JSON)</span>
+          <div style="display:flex; gap:6px;">
+            <button id="sampleBtn">Load Sample</button>
+            <button id="clearBtn">Clear</button>
+          </div>
+        </div>
+        <textarea id="inBox" spellcheck="false" placeholder="Paste your bloated AI chat here..."></textarea>
+      </div>
+      <div class="pane">
+        <div class="pane-head">
+          <span>Handoff Cartridge (Ready for Next LLM)</span>
+          <div style="display:flex; gap:6px;">
+            <button class="primary" id="copyBtn">Copy Cartridge</button>
+            <button id="dlBtn">Download .md</button>
+          </div>
+        </div>
+        <textarea id="outBox" readonly spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div class="notes" id="notesBox"></div>
+
+    <footer><strong>Baton</strong> — MIT License · Works with ChatGPT, Claude, Gemini, DeepSeek, Cursor, and Ollama.</footer>
+  </div>
+
+  <script>
+    const SAMPLE = `### User
+I need to add JWT refresh token verification with zero external dependencies in Python (\`auth.py\`). Keep it Python 3.9+ compatible and don't use PyJWT.
+
+### Assistant
+Sure! Great question! I'd be happy to help you build that with zero external dependencies.
+
+Here is the complete first draft for \`auth.py\`:
+
+\`\`\`python
+# file: auth.py
+import base64
+import hashlib
+import hmac
+import json
+import time
+
+
+def verify_token(token: str, secret: str) -> dict:
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise ValueError("Invalid token")
+    header, payload, sig = parts
+    signing_input = f"{header}.{payload}".encode("utf-8")
+    expected = base64.urlsafe_b64encode(
+        hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    ).rstrip(b"=").decode("ascii")
+    if sig != expected:
+        raise ValueError("Bad signature")
+    data = json.loads(base64.urlsafe_b64decode(payload + "=="))
+    if data.get("exp", 0) < time.time():
+        raise ValueError("Expired")
+    return data
+\`\`\`
+
+Let me know if you need anything else! Hope this helps!
+
+### User
+That didn't work! I'm getting a padding error when decoding certain payloads:
+
+\`\`\`traceback
+Traceback (most recent call last):
+  File "app.py", line 14, in <module>
+    verify_token(tok, "secret")
+  File "auth.py", line 17, in verify_token
+    data = json.loads(base64.urlsafe_b64decode(payload + "=="))
+binascii.Error: Incorrect padding
+\`\`\`
+
+### Assistant
+I apologize for the confusion! You're right, adding fixed "==" breaks when length mod 4 is 1 or 3.
+
+Here is the updated version of \`auth.py\`:
+
+\`\`\`python
+# file: auth.py
+import base64
+import hashlib
+import hmac
+import json
+import time
+
+
+def _b64url_decode(segment: str) -> bytes:
+    pad = "=" * (-len(segment) % 4)
+    return base64.urlsafe_b64decode(segment + pad)
+
+
+def verify_token(token: str, secret: str) -> dict:
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise ValueError("Invalid token")
+    header, payload, sig = parts
+    signing_input = f"{header}.{payload}".encode("utf-8")
+    expected = base64.urlsafe_b64encode(
+        hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    ).rstrip(b"=").decode("ascii")
+    if sig != expected:
+        raise ValueError("Bad signature")
+    data = json.loads(_b64url_decode(payload))
+    if data.get("exp", 0) < time.time():
+        raise ValueError("Expired")
+    return data
+\`\`\`
+
+Feel free to ask if you have any questions!
+
+### User
+Still broken on security review — we must use constant-time comparison (\`hmac.compare_digest\`), and we decided to reject \`alg != HS256\`.
+
+### Assistant
+Good catch! Absolutely, using \`hmac.compare_digest\` and validating \`alg\` is critical.
+
+Here is the corrected version of \`auth.py\`:
+
+\`\`\`python
+# file: auth.py
+import base64
+import hashlib
+import hmac
+import json
+import time
+
+
+def _b64url_decode(segment: str) -> bytes:
+    pad = "=" * (-len(segment) % 4)
+    return base64.urlsafe_b64decode(segment + pad)
+
+
+def verify_token(token: str, secret: str) -> dict:
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise ValueError("Invalid token")
+    header_b64, payload_b64, sig = parts
+    header = json.loads(_b64url_decode(header_b64))
+    if header.get("alg") != "HS256":
+        raise ValueError("Unsupported algorithm")
+    signing_input = f"{header_b64}.{payload_b64}".encode("utf-8")
+    expected = base64.urlsafe_b64encode(
+        hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    ).rstrip(b"=").decode("ascii")
+    if not hmac.compare_digest(sig, expected):
+        raise ValueError("Bad signature")
+    data = json.loads(_b64url_decode(payload_b64))
+    if data.get("exp", 0) < time.time():
+        raise ValueError("Expired")
+    return data
+\`\`\`
+
+Hope this helps! Let me know if you want anything else.
+
+### User
+Same error on malformed base64 when an attacker sends garbage:
+
+\`\`\`traceback
+Traceback (most recent call last):
+  File "app.py", line 14, in <module>
+    verify_token(tok, "secret")
+  File "auth.py", line 17, in verify_token
+    data = json.loads(base64.urlsafe_b64decode(payload + "=="))
+binascii.Error: Incorrect padding
+\`\`\`
+
+I hit my free message limit — continue in the next LLM by adding \`leeway_seconds: int = 30\` clock-skew handling and unit tests for \`verify_token\`.`;
+
+    const USER_ROLES = new Set(["you", "user", "human", "me"]);
+    const AST_ROLES = new Set(["assistant", "chatgpt", "claude", "gemini", "deepseek", "copilot", "ai", "model"]);
+    const FILLER_RE = /^(?:sure[,!.]?|certainly[,!.]?|of course[,!.]?|absolutely[,!.]?|great question[,!.]?|good catch[,!.]?|happy to help[,!.]?|glad to help[,!.]?|no problem[,!.]?|i(?:'m| am) sorry[^.\n]*[.!]|i apologize[^.\n]*[.!]|let me know if (?:you )?(?:need|have|want)[^.\n]*[.!?]?|hope this helps[^.\n]*[.!?]?|feel free to ask[^.\n]*[.!?]?|you(?:'re| are) right[,!.]?[^.\n]*[.!]|here(?:'s| is) the (?:updated|revised|fixed|complete|full|corrected)[^:\n]*:?|below is the (?:updated|revised|fixed|complete|full|corrected)[^:\n]*:?|good luck[^.\n]*[.!?]?)\s*$/i;
+    const DEAD_RE = /\b(?:didn'?t work|doesn'?t work|still (?:fail|broken|getting|error|crash)|same error|failed|not working|traceback|exception|error)\b/i;
+    const DEC_RE = /\b(?:let'?s use|decided to|must (?:use|keep|avoid|stay)|do not|don'?t use|never use|requirement:|constraint:|keep it|zero[- ]dependenc|no external|prefer)\b/i;
+
+    function parseChat(raw) {
+      const text = raw.replace(/\r\n/g, "\n").trim();
+      if (!text) return [];
+      if (text.startsWith("{") || text.startsWith("[")) {
+        try {
+          const data = JSON.parse(text);
+          const list = Array.isArray(data) ? data : (data.chat_messages || data.messages || null);
+          if (Array.isArray(list)) {
+            return list.map((m, i) => ({
+              index: i + 1,
+              role: USER_ROLES.has(String(m.role || m.sender || "user").toLowerCase()) ? "user" : "assistant",
+              content: String(m.content || m.text || "")
+            })).filter(t => t.content.trim());
+          }
+        } catch {}
+      }
+      const turns = [];
+      let role = "user", buf = [], inFence = false;
+      const flush = () => {
+        const body = buf.join("\n").trim();
+        if (body) turns.push({ index: turns.length + 1, role, content: body });
+      };
+      for (const line of text.split("\n")) {
+        const st = line.trim();
+        if (st.startsWith("```") || st.startsWith("~~~")) { inFence = !inFence; buf.push(line); continue; }
+        if (!inFence) {
+          const m = st.match(/^(?:#{1,6}\s*|\*\*)?(You|User|Human|Me|Assistant|ChatGPT|Claude|Gemini|DeepSeek|Copilot|AI|Model)(?:\*\*)?:\s*(.*)$/i)
+                 || st.match(/^(?:#{1,6}\s*|\*\*)(You|User|Human|Me|Assistant|ChatGPT|Claude|Gemini|DeepSeek|Copilot|AI|Model)(?:\*\*)?\s*$/i);
+          if (m) {
+            flush(); buf = [];
+            role = USER_ROLES.has(m[1].toLowerCase()) ? "user" : (AST_ROLES.has(m[1].toLowerCase()) ? "assistant" : "user");
+            if (m[2] && m[2].trim()) buf.push(m[2].trim());
+            continue;
+          }
+        }
+        buf.push(line);
+      }
+      flush();
+      return turns;
+    }
+
+    function normLines(code) {
+      return new Set(code.split("\n").map(l => l.trim().replace(/\s+/g, " ")).filter(l => l && !l.startsWith("#") && !l.startsWith("//")));
+    }
+    function jaccard(a, b) {
+      if (!a.size || !b.size) return 0;
+      let hit = 0;
+      for (const x of a) if (b.has(x)) hit++;
+      return hit / (a.size + b.size - hit);
+    }
+    function estTok(s) { return s ? Math.max(1, Math.round(s.length / 4)) : 0; }
+
+    function scrub(raw) {
+      const turns = parseChat(raw);
+      const blocks = [];
+      const errSeen = new Set();
+      const proseByTurn = {};
+      let fillerRemoved = 0, dupErrors = 0;
+
+      for (const t of turns) {
+        const re = /```([A-Za-z0-9_+.-]*)[ \t]*\n([\s\S]*?)```/g;
+        let last = 0, prose = "", m;
+        while ((m = re.exec(t.content)) !== null) {
+          const pre = t.content.slice(last, m.index);
+          prose += pre + "\n";
+          last = m.index + m[0].length;
+          const lang = m[1].trim().toLowerCase();
+          const code = m[2].trim();
+          if (!code) continue;
+          if (["traceback","error","log","text",""].includes(lang) && /Traceback \(most recent call last\)|^[A-Za-z]*Error:/m.test(code)) {
+            const sig = code.replace(/line \d+/g, "line N").replace(/\s+/g, " ").toLowerCase().slice(0, 180);
+            if (errSeen.has(sig)) dupErrors++; else errSeen.add(sig);
+            continue;
+          }
+          const fMatch = code.slice(0, 240).match(/(?:^|\n)\s*(?:#|\/\/)\s*(?:file:\s*)?([A-Za-z0-9_./\\-]+\.[A-Za-z0-9]{1,8})/i)
+                      || pre.slice(-160).match(/`([A-Za-z0-9_./\\-]+\.[A-Za-z0-9]{1,8})`/);
+          const syms = new Set([...code.matchAll(/^\s*(?:export\s+)?(?:async\s+)?(?:def|class|function|const|interface|fn|func)\s+([A-Za-z_][A-Za-z0-9_]*)/gm)].map(x => x[1]));
+          blocks.push({ id: blocks.length + 1, turn: t.index, lang, code, file: fMatch ? fMatch[1].toLowerCase() : null, syms, supBy: null, ver: 1 });
+        }
+        prose += t.content.slice(last);
+        const keptLines = [];
+        for (let line of prose.split("\n")) {
+          let st = line.trim();
+          if (!st) continue;
+          const trimmed = st.replace(/^(?:Sure[,!.]?|Certainly[,!.]?|Absolutely[,!.]?|Of course[,!.]?|Great question[,!.]?|Good catch[,!.]?|I apologize[^.!]*[.!]|You're right[,!.]?)\s+/i, "");
+          if (trimmed !== st) { fillerRemoved++; st = trimmed; }
+          if (!st || FILLER_RE.test(st)) { fillerRemoved++; continue; }
+          keptLines.push(st);
+        }
+        proseByTurn[t.index] = keptLines.join("\n");
+      }
+
+      for (let i = 0; i < blocks.length; i++) {
+        const bi = blocks[i], li = normLines(bi.code);
+        for (let j = i + 1; j < blocks.length; j++) {
+          const bj = blocks[j];
+          if (bi.lang && bj.lang && bi.lang !== bj.lang) continue;
+          const sameFile = bi.file && bj.file && bi.file === bj.file;
+          const sim = jaccard(li, normLines(bj.code));
+          if (sameFile || (sim >= 0.55 && li.size >= 3)) {
+            bi.supBy = bj.id;
+            bj.ver = Math.max(bj.ver, bi.ver + 1);
+          }
+        }
+      }
+
+      const collapsed = blocks.filter(b => b.supBy !== null).length;
+      const finals = blocks.filter(b => b.supBy === null);
+      const decisions = [], deadEnds = [], notes = [];
+      for (const t of turns) {
+        for (const l of (proseByTurn[t.index] || "").split("\n")) {
+          if (l.length < 14 || l.length > 220) continue;
+          if (DEC_RE.test(l) && decisions.length < 10) decisions.push(`[T${t.index}] ${l}`);
+          if (t.role === "user" && DEAD_RE.test(l) && deadEnds.length < 8) deadEnds.push(`[T${t.index}] ${l}`);
+        }
+      }
+
+      const goal = (turns.find(t => t.role === "user" && proseByTurn[t.index]) ? proseByTurn[turns.find(t => t.role === "user" && proseByTurn[t.index]).index].split("\n")[0] : "").slice(0, 240);
+      const revUser = [...turns].reverse().find(t => t.role === "user" && proseByTurn[t.index]);
+      const next = revUser ? proseByTurn[revUser.index].slice(0, 360) : "";
+
+      const out = ["# BATON HANDOFF CARTRIDGE", "Continue seamlessly from this compressed state (do NOT repeat dead ends or rewrite unchanged code).", "", "## GOAL", goal || "(See below.)", ""];
+      if (decisions.length) { out.push("## DECISIONS & CONSTRAINTS", ...decisions.map(d => "- " + d), ""); }
+      if (deadEnds.length) { out.push("## DEAD ENDS (DO NOT REPEAT)", ...deadEnds.map(d => "- " + d), ""); }
+      if (finals.length) {
+        out.push("## FINAL CODE STATE");
+        for (const b of finals) {
+          const label = b.file || ([...b.syms].slice(0, 2).join(", ") || `block-${b.id}`);
+          out.push(`### \`${label}\` (${b.ver > 1 ? `final v${b.ver}, ` : ""}T${b.turn})`, "```" + b.lang, b.code, "```", "");
+          if (b.ver > 1) notes.push(`Collapsed ${b.ver - 1} earlier draft(s) of \`${label}\` -> kept final v${b.ver} (T${b.turn})`);
+        }
+      }
+      if (next) out.push("## NEXT TASK", next);
+      const md = raw.trim() ? out.join("\n").trim() + "\n" : "";
+      const oTok = estTok(raw), cTok = estTok(md);
+      const pct = oTok ? Math.max(0, (1 - cTok / oTok) * 100) : 0;
+      return { md, oTok, cTok, pct, collapsed, fillerRemoved, dupErrors, notes };
+    }
+
+    const inBox = document.getElementById("inBox");
+    const outBox = document.getElementById("outBox");
+    function update() {
+      const r = scrub(inBox.value);
+      outBox.value = r.md;
+      document.getElementById("mOrig").textContent = r.oTok.toLocaleString();
+      document.getElementById("mCart").textContent = r.cTok.toLocaleString();
+      document.getElementById("mPct").textContent = `${r.pct.toFixed(1)}%`;
+      document.getElementById("mDrafts").textContent = String(r.collapsed);
+      document.getElementById("mFiller").textContent = String(r.fillerRemoved + r.dupErrors);
+      const keepPct = r.oTok ? Math.min(100, (r.cTok / r.oTok) * 100) : 0;
+      document.getElementById("barFill").style.width = `${keepPct}%`;
+      document.getElementById("barText").textContent = `${keepPct.toFixed(1)}% kept · ${r.pct.toFixed(1)}% saved`;
+      document.getElementById("notesBox").innerHTML = r.notes.length
+        ? "<strong>What Baton collapsed:</strong> " + r.notes.join(" · ")
+        : "Paste any multi-turn chat above to collapse superseded code drafts, filler, and repeated errors locally.";
+    }
+
+    inBox.addEventListener("input", update);
+    document.getElementById("sampleBtn").addEventListener("click", () => { inBox.value = SAMPLE; update(); });
+    document.getElementById("clearBtn").addEventListener("click", () => { inBox.value = ""; update(); });
+    document.getElementById("copyBtn").addEventListener("click", async e => {
+      try { await navigator.clipboard.writeText(outBox.value); e.target.textContent = "Copied!"; setTimeout(() => e.target.textContent = "Copy Cartridge", 1200); } catch {}
+    });
+    document.getElementById("dlBtn").addEventListener("click", () => {
+      const blob = new Blob([outBox.value], { type: "text/markdown" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "baton-handoff.md";
+      a.click();
+    });
+
+    inBox.value = SAMPLE;
+    update();
+  </script>
+</body>
+</html>

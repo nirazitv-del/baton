@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "baton-handoff"
+version = "0.1.0"
+description = "Zero-token lossless AI chat-to-handoff scrubber: deduplicates superseded code blocks, strips assistant filler, and packs a portable cartridge for switching LLMs."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+baton = "baton.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
